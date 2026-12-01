@@ -6,8 +6,23 @@ const PATTERNS = [
   { id: 'spotify', label: 'Spotify', re: /^https?:\/\/open\.spotify\.com\/(intl-\w+\/)?(track|album|playlist|episode|show)\/[\w]+\S*/i },
 ]
 
+// Bersihkan spasi, baris baru, dan karakter tak terlihat dari hasil tempel.
+export function cleanUrl(raw) {
+  return String(raw)
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/\s+/g, '')
+    .trim()
+}
+
+// Tambahkan https:// jika user menempel tanpa protokol.
+export function normalizeUrl(raw) {
+  const u = cleanUrl(raw)
+  if (!u) return ''
+  return /^https?:\/\//i.test(u) ? u : 'https://' + u.replace(/^\/+/, '')
+}
+
 export function detectPlatform(raw) {
-  const url = raw.trim()
+  const url = normalizeUrl(raw)
   if (!url) return null
   const hit = PATTERNS.find((p) => p.re.test(url))
   return hit ? { id: hit.id, label: hit.label } : null

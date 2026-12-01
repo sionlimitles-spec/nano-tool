@@ -1,96 +1,42 @@
-import { useState } from 'react'
-import { detectPlatform } from './lib/detect'
-import { resolveWithRetry } from './lib/resolve'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { Link, Route, Routes, useLocation } from 'react-router-dom'
+import Home from './pages/Home.jsx'
+import Downloader from './pages/Downloader.jsx'
 
-export default function App() {
-  const [url, setUrl] = useState('')
-  const [status, setStatus] = useState('idle') // idle | loading | done | error
-  const [result, setResult] = useState(null)
-  const [error, setError] = useState('')
-  const [retryInfo, setRetryInfo] = useState('')
-
-  const platform = detectPlatform(url)
-  const showInvalid = url.trim() !== '' && !platform
-
-  async function handleSubmit(e) {
-    e.preventDefault()
-    if (!platform) return
-    setStatus('loading')
-    setResult(null)
-    setError('')
-    setRetryInfo('')
-    try {
-      if (platform.id !== 'tiktok') throw new Error(platform.label + ' belum didukung. Saat ini hanya TikTok.')
-      const data = await resolveWithRetry(url.trim(), (n, why) =>
-        setRetryInfo(`Gagal (${why}). Coba lagi dalam 5 detik… (percobaan ${n + 1}/3)`))
-      setResult(data)
-      setStatus('done')
-    } catch (err) {
-      setError(err.message)
-      setStatus('error')
-    }
-  }
-
+function NotFound() {
   return (
-    <main className="min-h-screen">
-      <div className="mx-auto max-w-lg px-5 py-12 space-y-8">
-        <header>
-          <h1 className="text-3xl font-bold text-blue-700">Nano Tool</h1>
-          <p className="mt-1 text-sm text-slate-600">Tempel link TikTok, YouTube, Instagram, atau Spotify.</p>
-        </header>
-
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <label htmlFor="url" className="block text-sm font-medium text-slate-700">Link</label>
-          <div className="flex gap-2">
-            <input
-              id="url"
-              type="url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://..."
-              autoComplete="off"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={!platform || status === 'loading'}
-              className="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
-            >
-              {status === 'loading' ? 'Memproses…' : 'Ambil'}
-            </button>
-          </div>
-          <p className="min-h-5 text-xs">
-            {platform && <span className="text-blue-700">Terdeteksi: {platform.label}</span>}
-            {showInvalid && <span className="text-red-600">Link belum dikenali</span>}
-          </p>
-        </form>
-
-        {status === 'loading' && retryInfo && <p className="text-sm text-amber-700">{retryInfo}</p>}
-        {status === 'error' && <p className="text-sm text-red-600">Gagal: {error}</p>}
-
-        {status === 'done' && result && (
-          <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
-            <img src={result.thumbnail} alt="" className="aspect-video w-full object-cover" />
-            <div className="space-y-3 p-5">
-              <div>
-                <h2 className="font-semibold text-slate-900">{result.title}</h2>
-                <p className="text-xs text-slate-500">{result.author} · {result.duration} · {result.quality}</p>
-              </div>
-              <a
-                href={result.videoUrl}
-                download={result.fileName + '.mp4'}
-                target="_blank"
-                rel="noreferrer"
-                className="block w-full rounded-lg bg-blue-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-blue-800"
-              >
-                Download HD
-              </a>
-              <p className="text-xs text-slate-500">Jika browser membuka video, tekan lama lalu pilih simpan.</p>
-            </div>
-          </section>
-        )}
-      </div>
+    <main className="not-found" id="main-content">
+      <p className="eyebrow">Halaman tidak ditemukan</p>
+      <h1>Sepertinya kamu tersesat.</h1>
+      <Link className="button button--primary" to="/">Kembali ke beranda</Link>
     </main>
   )
 }
 
+export default function App() {
+  const location = useLocation()
+  const reduceMotion = useReducedMotion()
+  const transition = reduceMotion
+    ? { initial: false, animate: { opacity: 1 }, exit: { opacity: 1 } }
+    : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -5 } }
+
+  return (
+    <>
+      <a className="skip-link" href="#main-content">Lewati ke konten</a>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={location.pathname}
+          className="route-stage"
+          {...transition}
+          transition={{ duration: reduceMotion ? 0 : 0.22, ease: 'easeOut' }}
+        >
+          <Routes location={location}>
+            <Route path="/" element={<Home />} />
+            <Route path="/downloader" element={<Downloader />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </motion.div>
+      </AnimatePresence>
+    </>
+  )
+}
