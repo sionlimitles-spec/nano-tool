@@ -2,8 +2,6 @@ import { useState } from 'react'
 import { detectPlatform } from './lib/detect'
 import { resolveMedia } from './lib/mockApi'
 
-const PLATFORM_HINTS = ['TikTok', 'YouTube', 'Instagram', 'Spotify']
-
 export default function App() {
   const [url, setUrl] = useState('')
   const [status, setStatus] = useState('idle') // idle | loading | done | error
@@ -28,79 +26,88 @@ export default function App() {
     }
   }
 
+  async function handleDownload() {
+    const blob = await thumbnailToPng(result.thumbnail)
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = `${result.fileName}.png`
+    link.click()
+    URL.revokeObjectURL(link.href)
+  }
+
   return (
-    <main className="min-h-screen px-5 py-10 flex items-start justify-center">
-      <div className="w-full max-w-xl space-y-6">
-        <header className="space-y-2">
-          <p className="font-mono text-xs tracking-[0.3em] text-cyan-300/70 uppercase">Universal Downloader</p>
-          <h1 className="neon-text text-5xl font-bold tracking-tight">Nano Tool</h1>
-          <p className="text-slate-400 text-sm">
-            Tempel link {PLATFORM_HINTS.join(', ')}. Platform dikenali otomatis.
-          </p>
+    <main className="min-h-screen">
+      <div className="mx-auto max-w-lg px-5 py-12 space-y-8">
+        <header>
+          <h1 className="text-3xl font-bold text-blue-700">Nano Tool</h1>
+          <p className="mt-1 text-sm text-slate-600">Tempel link TikTok, YouTube, Instagram, atau Spotify.</p>
         </header>
 
-        <form onSubmit={handleSubmit} className="glass rounded-3xl p-6 space-y-4">
-          <label htmlFor="url" className="block text-sm text-slate-300">Link video atau audio</label>
-          <input
-            id="url"
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://www.tiktok.com/@user/video/..."
-            autoComplete="off"
-            className="w-full rounded-2xl bg-black/40 border border-white/10 px-4 py-3.5 font-mono text-sm text-slate-100 placeholder:text-slate-600 focus:border-cyan-400/60 focus:outline-none transition"
-          />
-
-          <div className="flex items-center justify-between min-h-6 text-xs font-mono">
-            {platform && (
-              <span className="rounded-full border border-cyan-400/40 bg-cyan-400/10 px-3 py-1 text-cyan-200 shadow-[0_0_12px_rgba(34,211,238,0.25)]">
-                ● {platform.label} terdeteksi
-              </span>
-            )}
-            {showInvalid && <span className="text-rose-400">Link belum dikenali</span>}
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <label htmlFor="url" className="block text-sm font-medium text-slate-700">Link</label>
+          <div className="flex gap-2">
+            <input
+              id="url"
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://..."
+              autoComplete="off"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-blue-600 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={!platform || status === 'loading'}
+              className="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
+            >
+              {status === 'loading' ? 'Memproses…' : 'Ambil'}
+            </button>
           </div>
-
-          <button
-            type="submit"
-            disabled={!platform || status === 'loading'}
-            className="neon-btn w-full rounded-2xl py-3.5 font-semibold text-slate-950"
-          >
-            {status === 'loading' ? 'Memproses…' : 'Ambil Media'}
-          </button>
-
-          {status === 'loading' && (
-            <div className="relative h-px overflow-hidden rounded bg-white/10">
-              <div className="scan-line absolute inset-0 w-1/2" />
-            </div>
-          )}
+          <p className="min-h-5 text-xs">
+            {platform && <span className="text-blue-700">Terdeteksi: {platform.label}</span>}
+            {showInvalid && <span className="text-red-600">Link belum dikenali</span>}
+          </p>
         </form>
 
-        {status === 'error' && (
-          <div className="glass rounded-2xl p-4 text-sm text-rose-300">Gagal: {error}</div>
-        )}
+        {status === 'error' && <p className="text-sm text-red-600">Gagal: {error}</p>}
 
         {status === 'done' && result && (
-          <section className="glass rounded-3xl overflow-hidden">
-            <img src={result.thumbnail} alt="Thumbnail" className="w-full aspect-video object-cover" />
-            <div className="p-6 space-y-4">
+          <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+            <img src={result.thumbnail} alt="" className="aspect-video w-full object-cover" />
+            <div className="space-y-3 p-5">
               <div>
-                <h2 className="text-lg font-semibold text-slate-100">{result.title}</h2>
-                <p className="font-mono text-xs text-slate-400 mt-1">
-                  {result.author} · {result.duration} · {result.quality}
-                </p>
+                <h2 className="font-semibold text-slate-900">{result.title}</h2>
+                <p className="text-xs text-slate-500">{result.author} · {result.duration} · {result.quality}</p>
               </div>
-              <a
-                href={result.downloadUrl}
-                onClick={(e) => e.preventDefault()}
-                className="neon-btn block text-center rounded-2xl py-3.5 font-semibold text-slate-950"
+              <button
+                onClick={handleDownload}
+                className="w-full rounded-lg bg-blue-700 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
               >
                 Download HD
-              </a>
-              <p className="text-[11px] text-slate-500 text-center">Mode demo: ini hasil simulasi, belum mengunduh file asli.</p>
+              </button>
+              <p className="text-xs text-slate-500">
+                Demo: file yang diunduh adalah gambar thumbnail, bukan video.
+              </p>
             </div>
           </section>
         )}
       </div>
     </main>
   )
+}
+
+// Ubah SVG thumbnail jadi PNG supaya bisa dibuka di galeri.
+function thumbnailToPng(svgUrl) {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1280
+      canvas.height = 720
+      canvas.getContext('2d').drawImage(img, 0, 0, 1280, 720)
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Gagal membuat PNG'))), 'image/png')
+    }
+    img.onerror = () => reject(new Error('Gagal memuat thumbnail'))
+    img.src = svgUrl
+  })
 }

@@ -1,9 +1,9 @@
 // Mock API: mensimulasikan proses resolve link dengan delay acak.
 const COLORS = {
-  tiktok: ['#22d3ee', '#a855f7'],
-  youtube: ['#f43f5e', '#fb923c'],
-  instagram: ['#e879f9', '#f59e0b'],
-  spotify: ['#22c55e', '#06b6d4'],
+  tiktok: ['#1d4ed8', '#0ea5e9'],
+  youtube: ['#1d4ed8', '#38bdf8'],
+  instagram: ['#3b82f6', '#60a5fa'],
+  spotify: ['#1e40af', '#0284c7'],
 }
 
 function thumbnailFor(platform) {
@@ -32,7 +32,8 @@ export function resolveMedia(url, platform) {
         author: '@mock.creator',
         duration: '00:42',
         thumbnail: thumbnailFor(platform),
-        downloadUrl: '#mock-hd-' + id,
+        fileName: `nano-tool-${platform}-${id}`,
+        downloadUrl: '',
         quality: '1080p HD',
       })
     }, delay)
