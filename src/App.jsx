@@ -27,7 +27,7 @@ export default function App() {
   }
 
   async function handleDownload() {
-    const blob = await thumbnailToPng(result.thumbnail)
+    const blob = await renderThumbnailPng(result.platform)
     const link = document.createElement('a')
     link.href = URL.createObjectURL(blob)
     link.download = `${result.fileName}.png`
@@ -96,18 +96,37 @@ export default function App() {
   )
 }
 
-// Ubah SVG thumbnail jadi PNG supaya bisa dibuka di galeri.
-function thumbnailToPng(svgUrl) {
+// Gambar thumbnail langsung di canvas (tanpa SVG/img), lalu simpan sebagai PNG.
+function renderThumbnailPng(platform) {
   return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => {
-      const canvas = document.createElement('canvas')
-      canvas.width = 1280
-      canvas.height = 720
-      canvas.getContext('2d').drawImage(img, 0, 0, 1280, 720)
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Gagal membuat PNG'))), 'image/png')
+    const canvas = document.createElement('canvas')
+    canvas.width = 1280
+    canvas.height = 720
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return reject(new Error('Canvas tidak didukung'))
+    const palette = {
+      tiktok: ['#1d4ed8', '#0ea5e9'],
+      youtube: ['#1d4ed8', '#38bdf8'],
+      instagram: ['#3b82f6', '#60a5fa'],
+      spotify: ['#1e40af', '#0284c7'],
     }
-    img.onerror = () => reject(new Error('Gagal memuat thumbnail'))
-    img.src = svgUrl
+    const [a, b] = palette[platform] ?? palette.tiktok
+    const grad = ctx.createLinearGradient(0, 0, 1280, 720)
+    grad.addColorStop(0, a)
+    grad.addColorStop(1, b)
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, 1280, 720)
+    ctx.fillStyle = 'rgba(255,255,255,0.18)'
+    ctx.beginPath()
+    ctx.arc(640, 360, 110, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath()
+    ctx.moveTo(596, 300)
+    ctx.lineTo(596, 420)
+    ctx.lineTo(700, 360)
+    ctx.closePath()
+    ctx.fill()
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Gagal membuat PNG'))), 'image/png')
   })
 }
