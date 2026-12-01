@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { detectPlatform } from './lib/detect'
-import { resolveMedia } from './lib/mockApi'
+import { resolveWithRetry } from './lib/resolve'
 
 export default function App() {
   const [url, setUrl] = useState('')
   const [status, setStatus] = useState('idle') // idle | loading | done | error
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
+  const [retryInfo, setRetryInfo] = useState('')
 
   const platform = detectPlatform(url)
   const showInvalid = url.trim() !== '' && !platform
@@ -17,22 +18,17 @@ export default function App() {
     setStatus('loading')
     setResult(null)
     setError('')
+    setRetryInfo('')
     try {
-      setResult(await resolveMedia(url.trim(), platform.id))
+      if (platform.id !== 'tiktok') throw new Error(platform.label + ' belum didukung. Saat ini hanya TikTok.')
+      const data = await resolveWithRetry(url.trim(), (n, why) =>
+        setRetryInfo(`Gagal (${why}). Coba lagi dalam 5 detik… (percobaan ${n + 1}/3)`))
+      setResult(data)
       setStatus('done')
     } catch (err) {
       setError(err.message)
       setStatus('error')
     }
-  }
-
-  async function handleDownload() {
-    const blob = await renderThumbnailPng(result.platform)
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `${result.fileName}.png`
-    link.click()
-    URL.revokeObjectURL(link.href)
   }
 
   return (
@@ -69,6 +65,7 @@ export default function App() {
           </p>
         </form>
 
+        {status === 'loading' && retryInfo && <p className="text-sm text-amber-700">{retryInfo}</p>}
         {status === 'error' && <p className="text-sm text-red-600">Gagal: {error}</p>}
 
         {status === 'done' && result && (
@@ -79,15 +76,16 @@ export default function App() {
                 <h2 className="font-semibold text-slate-900">{result.title}</h2>
                 <p className="text-xs text-slate-500">{result.author} · {result.duration} · {result.quality}</p>
               </div>
-              <button
-                onClick={handleDownload}
-                className="w-full rounded-lg bg-blue-700 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
+              <a
+                href={result.videoUrl}
+                download={result.fileName + '.mp4'}
+                target="_blank"
+                rel="noreferrer"
+                className="block w-full rounded-lg bg-blue-700 py-2.5 text-center text-sm font-semibold text-white hover:bg-blue-800"
               >
                 Download HD
-              </button>
-              <p className="text-xs text-slate-500">
-                Demo: file yang diunduh adalah gambar thumbnail, bukan video.
-              </p>
+              </a>
+              <p className="text-xs text-slate-500">Jika browser membuka video, tekan lama lalu pilih simpan.</p>
             </div>
           </section>
         )}
@@ -96,37 +94,3 @@ export default function App() {
   )
 }
 
-// Gambar thumbnail langsung di canvas (tanpa SVG/img), lalu simpan sebagai PNG.
-function renderThumbnailPng(platform) {
-  return new Promise((resolve, reject) => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 1280
-    canvas.height = 720
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return reject(new Error('Canvas tidak didukung'))
-    const palette = {
-      tiktok: ['#1d4ed8', '#0ea5e9'],
-      youtube: ['#1d4ed8', '#38bdf8'],
-      instagram: ['#3b82f6', '#60a5fa'],
-      spotify: ['#1e40af', '#0284c7'],
-    }
-    const [a, b] = palette[platform] ?? palette.tiktok
-    const grad = ctx.createLinearGradient(0, 0, 1280, 720)
-    grad.addColorStop(0, a)
-    grad.addColorStop(1, b)
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1280, 720)
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'
-    ctx.beginPath()
-    ctx.arc(640, 360, 110, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#ffffff'
-    ctx.beginPath()
-    ctx.moveTo(596, 300)
-    ctx.lineTo(596, 420)
-    ctx.lineTo(700, 360)
-    ctx.closePath()
-    ctx.fill()
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Gagal membuat PNG'))), 'image/png')
-  })
-}
